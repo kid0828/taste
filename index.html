@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>하굣길 맛집</title>
+  <meta name="description" content="지금 있는 곳 근처에서 오늘 먹을 맛집 3곳을 골라 주는 앱">
+  <meta name="theme-color" content="#1f6b47">
+  <link rel="icon" href="assets/eat-burger.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <div class="bar">
+        <p class="brand">하굣길 맛집</p>
+        <p class="account" id="account" hidden><span id="account-name"></span><button type="button" id="account-button"></button></p>
+      </div>
+      <h1><span id="today"></span> 오늘은 <button type="button" id="pick"></button></h1>
+      <p id="weather"></p>
+      <div class="where">
+        <button type="button" id="locate" class="main">현재 위치로 찾기</button>
+        <form id="spot-form">
+          <label class="sr" for="spot">동네나 역 이름</label>
+          <input id="spot" list="spots" placeholder="동네나 역 이름" autocomplete="off" required>
+          <datalist id="spots"></datalist>
+          <button type="submit">찾기</button>
+        </form>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <p id="mode" class="mode" hidden></p>
+
+    <nav class="tray" id="menu" aria-label="음식 카테고리"></nav>
+
+    <div class="cols">
+      <section aria-labelledby="result-title">
+        <div class="result-head">
+          <h2 id="result-title"></h2>
+          <div class="radius" id="radius" role="group" aria-label="찾을 거리"></div>
+        </div>
+        <p id="status" class="status" role="status"></p>
+        <figure class="map" id="map-wrap" hidden>
+          <div id="map"></div>
+          <figcaption id="map-note"></figcaption>
+        </figure>
+        <ol class="route" id="results"></ol>
+        <section id="visited" class="visited" aria-labelledby="visited-title" hidden>
+          <h3 id="visited-title">이 근처에서 가본 곳</h3>
+          <ul id="visited-list"></ul>
+        </section>
+      </section>
+
+      <section class="eat" id="eat" aria-labelledby="eat-title" hidden>
+        <video id="eat-video" width="720" height="1280" controls muted loop playsinline preload="none"></video>
+        <div class="eat-body">
+          <h2 id="eat-title"></h2>
+          <ol id="eat-tips"></ol>
+          <p class="combo"><b>꿀조합</b> <span id="eat-combo"></span></p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="wrap">
+    <p>점수는 이 앱에 올라온 후기의 조회수로 매겨요. 검색 범위에서 조회수가 가장 많은 곳이 100점이에요.</p>
+    <p id="count-rule" hidden>구글 로그인한 사람이 처음 연 후기만 조회수 1회로 세요.</p>
+    <p id="credit"></p>
+  </footer>
+
+  <dialog id="banner" aria-labelledby="banner-title">
+    <button type="button" class="x" data-close aria-label="배너 닫기">×</button>
+    <h2 id="banner-title">오늘의 추천메뉴</h2>
+    <p id="banner-line"></p>
+    <div id="banner-menus"></div>
+    <p class="hint">메뉴를 누르면 블로그와 인스타 리뷰를 볼 수 있어요.</p>
+  </dialog>
+
+  <dialog id="social" aria-labelledby="social-title">
+    <button type="button" class="x" data-close aria-label="리뷰 닫기">×</button>
+    <h2 id="social-title"></h2>
+    <h3>블로그</h3>
+    <div id="posts"></div>
+    <a id="blog-link" class="out" target="_blank" rel="noopener"></a>
+    <h3>인스타그램</h3>
+    <a id="insta-link" class="out" target="_blank" rel="noopener"></a>
+    <p class="hint">인스타그램은 로그인해야 사진이 다 보일 수 있어요.</p>
+    <button type="button" class="main" id="social-go"></button>
+  </dialog>
+
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <div class="dialog-head">
+      <h2 id="dialog-title"></h2>
+      <button type="button" class="x" data-close aria-label="후기 닫기">×</button>
+    </div>
+    <div id="review-list"></div>
+    <div id="visit-first" hidden>
+      <p>가본 곳이라면 별점과 후기를 남길 수 있어요.</p>
+      <button type="button" class="main" id="visit-now">가봤어요</button>
+      <p id="visit-status" role="status"></p>
+    </div>
+    <form id="review-form">
+      <h3>내 별점 남기기</h3>
+      <div id="star-fields"></div>
+      <label for="review-text">한 줄 후기</label>
+      <textarea id="review-text" maxlength="200" rows="3" required placeholder="이름이나 학교 같은 개인정보는 빼고 적어 주세요"></textarea>
+      <p id="form-status" role="status"></p>
+      <button type="submit" class="main">후기 올리기</button>
+    </form>
+  </dialog>
+
+  <script src="js/config.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/places.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/weather.js"></script>
+  <script src="js/social.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,113 @@
+    // ===== 3. 하굣길 맛집 : taste =====
+
+    match /taste/app {
+      // 구글로 로그인한 사람만 (익명 기기 계정은 제외)
+      function tasteUser() {
+        return request.auth != null
+          && request.auth.token.firebase.sign_in_provider == 'google.com';
+      }
+      // 지금 저장하는 문서에서 숫자 하나가 얼마나 바뀌는지
+      function change(field) {
+        return request.resource.data[field] - (resource == null ? 0 : resource.data[field]);
+      }
+      function star(n) {
+        return n is int && n >= 1 && n <= 5;
+      }
+
+      // 가본 곳: 본인만 보고 바꿀 수 있음
+      match /users/{uid}/visited/{placeId} {
+        allow read, delete: if tasteUser() && request.auth.uid == uid;
+        allow create, update: if tasteUser() && request.auth.uid == uid
+          && placeId.matches('^[0-9]{1,20}$')
+          && request.resource.data.keys().hasOnly(['at'])
+          && request.resource.data.at == request.time;
+      }
+
+      match /places/{placeId} {
+        function placePath() {
+          return /databases/$(database)/documents/taste/app/places/$(placeId);
+        }
+        function reviewPath(id) {
+          return /databases/$(database)/documents/taste/app/places/$(placeId)/reviews/$(id);
+        }
+        function viewerPath(id) {
+          return /databases/$(database)/documents/taste/app/places/$(placeId)/reviews/$(id)/viewers/$(request.auth.uid);
+        }
+        function visitedPath() {
+          return /databases/$(database)/documents/taste/app/users/$(request.auth.uid)/visited/$(placeId);
+        }
+        // 같은 저장에서 가게 합계, 후기 점수가 얼마나 바뀌는지
+        function placeChange(field) {
+          return getAfter(placePath()).data[field]
+            - (exists(placePath()) ? get(placePath()).data[field] : 0);
+        }
+        function reviewChange(id, field) {
+          return getAfter(reviewPath(id)).data[field]
+            - (exists(reviewPath(id)) ? get(reviewPath(id)).data[field] : 0);
+        }
+        // 이 사람이 이 후기를 처음 여는 것인지
+        function firstView(id) {
+          return !exists(viewerPath(id)) && existsAfter(viewerPath(id));
+        }
+        // 가게 합계는 후기 저장이나 첫 조회와 함께일 때만, 딱 그만큼만 바뀜
+        function savedWithReview() {
+          return change('viewTotal') == 0
+            && change('reviewCount') == (exists(reviewPath(request.auth.uid)) ? 0 : 1)
+            && change('sumPrice') == reviewChange(request.auth.uid, 'price')
+            && change('sumTaste') == reviewChange(request.auth.uid, 'taste')
+            && change('sumService') == reviewChange(request.auth.uid, 'service');
+        }
+        function savedWithView() {
+          return change('viewTotal') == 1
+            && change('reviewCount') == 0
+            && change('sumPrice') == 0
+            && change('sumTaste') == 0
+            && change('sumService') == 0
+            && firstView(request.resource.data.lastReview);
+        }
+
+        allow read: if true;
+        allow create, update: if tasteUser()
+          && placeId.matches('^[0-9]{1,20}$')
+          && request.resource.data.keys().hasOnly(
+               ['viewTotal', 'reviewCount', 'sumPrice', 'sumTaste', 'sumService', 'lastReview'])
+          && request.resource.data.lastReview is string
+          && request.resource.data.lastReview.matches('^[A-Za-z0-9_-]{0,128}$')
+          && (savedWithReview() || savedWithView());
+
+        match /reviews/{reviewId} {
+          allow read: if true;
+
+          // 내 후기 쓰기와 고치기: 가본 곳으로 표시한 가게에 한 사람당 하나
+          allow create, update: if tasteUser() && request.auth.uid == reviewId
+            && request.resource.data.keys().hasOnly(['price', 'taste', 'service', 'text', 'views', 'createdAt'])
+            && star(request.resource.data.price)
+            && star(request.resource.data.taste)
+            && star(request.resource.data.service)
+            && request.resource.data.text is string
+            && request.resource.data.text.size() <= 200
+            && request.resource.data.createdAt == request.time
+            && change('views') == 0
+            && exists(visitedPath())
+            && placeChange('reviewCount') == (resource == null ? 1 : 0)
+            && placeChange('sumPrice') == change('price')
+            && placeChange('sumTaste') == change('taste')
+            && placeChange('sumService') == change('service');
+
+          // 다른 사람 후기를 처음 열면 조회수만 1 증가
+          allow update: if tasteUser() && request.auth.uid != reviewId
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views'])
+            && change('views') == 1
+            && firstView(reviewId)
+            && placeChange('viewTotal') == 1;
+
+          match /viewers/{uid} {
+            allow get: if tasteUser() && request.auth.uid == uid;
+            allow create: if tasteUser() && request.auth.uid == uid
+              && request.resource.data.keys().hasOnly(['at'])
+              && request.resource.data.at == request.time
+              && reviewChange(reviewId, 'views') == 1;
+          }
+        }
+      }
+    }
