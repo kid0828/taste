@@ -83,7 +83,7 @@
             && request.resource.data.keys().hasOnly(['price', 'taste', 'service', 'text', 'views', 'createdAt'])
             && star(request.resource.data.price)
             && star(request.resource.data.taste)
-            && star(request.resource.data.service)
+            && star(request.resource.data['service'])
             && request.resource.data.text is string
             && request.resource.data.text.size() <= 200
             && request.resource.data.createdAt == request.time
