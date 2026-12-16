@@ -1,4 +1,4 @@
-// 카테고리, 맛있게 먹는 법, 예시 맛집 데이터
+// 카테고리와 맛있게 먹는 법
 (() => {
   // keyword: 카카오맵 검색어 / group: FD6 음식점, CE7 카페
   const CATEGORIES = [
@@ -68,39 +68,5 @@
       ], combo: "팥빙수 + 크로플 + 친구 한 명" },
   ];
 
-  // 예시 모드에서 쓰는 출발 지점. 좌표는 대략적인 값입니다.
-  const DEMO_SPOTS = {
-    "홍대입구역": [37.5572, 126.9245], "강남역": [37.4979, 127.0276],
-    "대전 둔산동": [36.3515, 127.385], "부산 서면역": [35.1577, 129.0591],
-    "대구 동성로": [35.869, 128.594], "광주 충장로": [35.148, 126.917],
-  };
-
-  // ---------- 예시 데이터: 실제 가게가 아닙니다 ----------
-  const rng = (seed) => () => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  const TEXTS = [
-    "야자 끝나고 갔는데 양이 많아서 둘이 나눠 먹기 딱 좋았어요.",
-    "시험 끝난 날 친구들이랑 갔어요. 자리가 넓어서 편했어요.",
-    "학원 가기 전에 먹기 좋아요. 음식이 10분 안에 나왔어요.",
-    "가격 대비 만족! 다음엔 다른 메뉴도 먹어 보려고요.",
-    "맛은 좋은데 저녁 6시쯤엔 줄을 서야 해요.",
-  ];
-  const DEMO = CATEGORIES.map((c, ci) => {
-    const r = rng(ci * 97 + 11);
-    return [140, 330, 460, 620, 890, 1250, 1700].map((base, i) => {
-      const id = String(9000000 + ci * 100 + i);
-      const reviews = [0, 1, 2].map((k) => ({
-        id: `demo-${k}`, text: TEXTS[(i + k * 2 + ci) % TEXTS.length],
-        price: 3 + Math.floor(r() * 3), taste: 3 + Math.floor(r() * 3), service: 2 + Math.floor(r() * 4),
-        views: 20 + Math.floor(r() * 420),
-      }));
-      return { id, name: `예시 ${c.name} ${"가나다라마바사"[i]}호점`, meters: Math.round(base * (0.85 + r() * 0.3)), angle: ci + i * 2.4, reviews };
-    });
-  });
-
-  window.APP_DATA = { CATEGORIES, DEMO, DEMO_SPOTS };
+  window.APP_DATA = { CATEGORIES };
 })();

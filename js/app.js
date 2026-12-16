@@ -1,5 +1,5 @@
 (() => {
-  const { CATEGORIES, DEMO_SPOTS } = window.APP_DATA;
+  const { CATEGORIES } = window.APP_DATA;
   const { Places, Store, Weather, Social, PlaceMap } = window;
   const $ = (id) => document.getElementById(id);
   const ASPECTS = [["price", "가격", "sumPrice"], ["taste", "맛", "sumTaste"], ["service", "서비스", "sumService"]];
@@ -14,19 +14,18 @@
   let pick = Weather.recommend(null); // 날씨를 받기 전에는 시간만으로 추천
   const state = { category: pick.menus[0], chosen: false, spot: null, radius: 1000, run: 0, open: null, places: [], top: [], summaries: new Map(), visited: new Set() };
 
-  // ---------- 순위: 후기 조회수를 100점 만점으로 ----------
-  function topThree(places, summaries) {
-    const scored = places.map((p) => {
-      const s = summaries.get(p.id);
-      const avg = s?.reviewCount ? ASPECTS.map(([, , sum]) => s[sum] / s.reviewCount) : null;
-      return { ...p, views: s?.viewTotal || 0, reviewCount: s?.reviewCount || 0, avg, mean: avg ? (avg[0] + avg[1] + avg[2]) / 3 : 0 };
-    });
-    const max = Math.max(0, ...scored.map((p) => p.views));
-    return scored
-      .sort((a, b) => b.views - a.views || b.mean - a.mean || a.distance - b.distance)
-      .slice(0, 3)
-      .map((p, i) => ({ ...p, rank: p.views ? i + 1 : null, score: max ? Math.round((p.views / max) * 100) : 0 }))
+  // ---------- 순위: 네이버 블로그 글 수를 100점 만점으로 ----------
+  function topThree(places) {
+    const top = [...places].sort((a, b) => (b.posts ?? -1) - (a.posts ?? -1) || (a.order ?? 99) - (b.order ?? 99) || a.distance - b.distance).slice(0, 3);
+    const max = Math.max(0, ...top.map((p) => p.posts || 0));
+    return top
+      .map((p, i) => ({ ...p, rank: p.posts ? i + 1 : null, score: max ? Math.max(1, Math.round(((p.posts || 0) / max) * 100)) : 0 }))
       .sort((a, b) => a.distance - b.distance);
+  }
+  // 이 앱 사용자가 남긴 별점
+  function withStars(p) {
+    const s = state.summaries.get(p.id);
+    return { ...p, reviewCount: s?.reviewCount || 0, avg: s?.reviewCount ? ASPECTS.map(([, , sum]) => s[sum] / s.reviewCount) : null };
   }
 
   // ---------- 화면 조각 ----------
@@ -55,18 +54,19 @@
           el("div", {}, el("dt", {}, label), el("dd", {}, stars(p.avg[i]), el("b", {}, p.avg[i].toFixed(1))))))
       : el("p", { className: "none" }, "아직 별점이 없어요. 먹어 봤다면 첫 별점을 남겨 주세요.");
     const reviewButton = el("button", { type: "button", onclick: () => openReviews(p) }, p.reviewCount ? `후기 ${p.reviewCount.toLocaleString()}개 보기` : "후기 쓰기");
-    const map = p.url ? el("a", { href: p.url, target: "_blank", rel: "noopener" }, "카카오맵에서 보기") : null;
+    const naverMap = el("a", { href: `https://map.naver.com/p/search/${encodeURIComponent(`${p.area || p.address.split(" ").slice(1, 2).join("")} ${p.name}`.trim())}`, target: "_blank", rel: "noopener" }, "네이버지도 리뷰");
+    const map = p.url ? el("a", { href: p.url, target: "_blank", rel: "noopener" }, "카카오맵") : null;
     return el("li", { id: `place-${p.id}` },
       el("p", { className: "stop" }, el("i", {}, String(i + 1)), el("b", {}, distanceText(p.distance)), walkText(p.distance)),
       el("article", { className: p.rank === 1 ? "card first" : "card" },
         el("div", { className: "card-head" },
           el("h3", {}, p.name),
-          el("p", { className: "rank" }, p.rank ? `${p.rank}위` : "집계 전")),
+          el("p", { className: "rank" }, p.rank ? `${p.rank}위` : "가까운 곳")),
         el("p", { className: "addr" }, p.address),
         ratings,
-        p.rank ? el("p", { className: "score" }, el("b", {}, `${p.score}점`), `후기 조회수 ${p.views.toLocaleString()}회`) : null,
+        p.rank ? el("p", { className: "score" }, el("b", {}, `${p.score}점`), `네이버 블로그 글 ${p.posts.toLocaleString()}개`) : null,
         el("div", { className: "actions" }, visitButton(p), reviewButton,
-          el("button", { type: "button", onclick: () => openSocial(state.category, p) }, "블로그·인스타 리뷰"), map)));
+          el("button", { type: "button", onclick: () => openSocial(state.category, p) }, "블로그·인스타 리뷰"), naverMap, map)));
   }
 
   function renderMenu() {
@@ -113,8 +113,8 @@
   // ---------- 결과, 지도, 가본 곳 그리기 ----------
   function renderResults() {
     $("results").classList.remove("loading");
-    const { places, visited, spot, radius } = state;
-    const top = state.top = topThree(places, state.summaries);
+    const { places, visited, spot } = state;
+    const top = state.top = topThree(places).map(withStars);
     $("results").replaceChildren(...top.map(card));
     const been = places.filter((p) => visited.has(p.id)).sort((a, b) => a.distance - b.distance);
     $("visited").hidden = !been.length;
@@ -131,8 +131,8 @@
       li.querySelector("button").focus({ preventScroll: true });
     };
     const others = been.filter((p) => !top.some((t) => t.id === p.id));
-    $("map-note").textContent = `${Places.live ? "" : "거리와 방향만 나타낸 예시 약도예요. "}번호는 가까운 순서예요.${others.length ? " 초록 ✓는 가본 곳이에요." : ""}`;
-    PlaceMap.draw($("map"), spot, radius, [
+    $("map-note").textContent = `번호는 가까운 순서예요.${others.length ? " 초록 ✓는 가본 곳이에요." : ""}`;
+    PlaceMap.draw($("map"), spot, [
       ...others.map((p) => ({ place: p, text: "✓", className: "been", label: `${p.name}, 가본 곳`, onClick: () => openReviews(p) })),
       ...top.map((p, i) => ({ place: p, text: String(i + 1), className: visited.has(p.id) ? "been" : "", label: `${i + 1}. ${p.name}`, onClick: jump(p) })),
     ]).catch((e) => { console.error(e); $("map-wrap").hidden = true; });
@@ -191,23 +191,26 @@
     status.textContent = `${category.name} 맛집을 찾는 중이에요.`;
     $("results").classList.add("loading");
     try {
-      const places = await Places.search(category, spot, radius);
+      const { places, failed } = await Places.search(category, spot, radius);
+      if (run !== state.run) return;
       let summaries = new Map();
       let visited = new Set();
-      let rankingFailed = false;
+      let starsFailed = false;
       if (places.length) {
         try {
-          [summaries, visited] = await Promise.all([Store.summaries(places.map((p) => p.id)), Store.visited()]);
-        } catch (e) { console.error(e); rankingFailed = true; }
+          [summaries, visited] = await Promise.all([Store.summaries(topThree(places).map((p) => p.id)), Store.visited()]);
+        } catch (e) { console.error(e); starsFailed = true; }
       }
       if (run !== state.run) return; // 그사이 다른 메뉴를 눌렀다면 버림
       Object.assign(state, { places, summaries, visited });
       const top = renderResults();
       const label = RADII.find(([m]) => m === radius)[1];
       status.textContent = !top.length ? `${label} 안에는 ${category.name} 맛집이 없어요. ${radius < 2000 ? "거리를 넓혀 보세요." : "다른 메뉴를 골라 보세요."}`
-        : rankingFailed ? "별점과 조회수를 불러오지 못해서 가까운 순으로 골랐어요."
-        : !top.some((p) => p.rank) ? "아직 조회된 후기가 없어서 순위 없이 골랐어요."
-        : `${label} 안에서 조회수 점수가 높은 ${top.length}곳을 가까운 순으로 보여 줘요.`;
+        : (top.some((p) => p.rank) ? `${label} 안에서 네이버 블로그 글이 많은 ${top.length}곳을 가까운 순으로 보여 줘요.`
+          : failed ? "네이버 리뷰 순위를 불러오지 못해서 가까운 순으로 골랐어요. 잠시 뒤 다시 찾아 주세요."
+          : Places.naver ? "네이버에서 리뷰를 찾은 가게가 없어서 가까운 순으로 골랐어요."
+          : "네이버 리뷰 순위가 아직 연결되지 않아서 가까운 순으로 골랐어요.")
+          + (starsFailed ? " 별점은 불러오지 못했어요." : "");
     } catch (e) {
       if (run !== state.run) return;
       Object.assign(state, { places: [], summaries: new Map() });
@@ -264,9 +267,8 @@
   async function openSocial(category, place) {
     const run = ++socialRun;
     const area = state.spot && state.spot.name !== "현재 위치" ? `${state.spot.name} ` : "";
-    const real = place && Places.live; // 예시 가게는 검색해도 나오지 않으므로 메뉴 이름으로 찾음
-    const query = real ? `${area}${place.name}` : `${area}${category.name} 맛집`;
-    const tag = real ? place.name : `${category.name.split("·")[0]}맛집`;
+    const query = place ? `${place.area ? `${place.area} ` : area}${place.name}` : `${area}${category.name} 맛집`;
+    const tag = place ? place.name : `${category.name.split("·")[0]}맛집`;
     $("social-title").textContent = `${place ? place.name : category.name} 리뷰`;
     $("blog-link").href = Social.blogUrl(query);
     $("blog-link").textContent = `네이버 블로그에서 "${query}" 보기`;
@@ -285,7 +287,7 @@
     if (!$("social").open) $("social").showModal();
     $("social").scrollTop = 0;
     try {
-      const list = await Social.posts(query, category.name);
+      const list = await Social.posts(query);
       if (run !== socialRun) return;
       box.replaceChildren(...(!list ? [] : !list.length ? [el("p", {}, "아직 찾은 블로그 글이 없어요.")] : list.map((p) => {
         const inner = [el("b", {}, p.title), el("span", {}, p.text), el("small", {}, [p.author, p.date].filter(Boolean).join(" · "))];
@@ -380,14 +382,13 @@
     $("status").textContent = `"${q}" 위치를 찾는 중이에요.`;
     try { state.spot = await Places.findSpot(q); await updatePick(); await refresh(); } catch (err) { $("status").textContent = err.message; }
   });
-  if (!Places.live) $("spots").append(...Object.keys(DEMO_SPOTS).map((n) => el("option", { value: n })));
   const notice = [
-    Places.live ? "" : "지금은 예시 모드예요. 가게, 별점, 조회수는 모두 지어낸 값이에요.",
-    Store.live ? "" : "후기와 가본 곳은 이 브라우저에만 저장돼요. 구글 로그인은 Firebase를 연결하면 나와요.",
+    Places.live ? "" : "카카오 키가 없어서 맛집을 찾을 수 없어요. js/config.js에 JavaScript 키를 넣어 주세요.",
+    Store.live ? "" : "후기와 가본 곳은 이 브라우저에만 저장돼요.",
   ].filter(Boolean).join(" ");
   $("mode").textContent = notice;
   $("mode").hidden = !notice;
-  $("credit").append(Places.live ? "장소 정보는 카카오맵, " : "", "날씨는 ", el("a", { href: "https://open-meteo.com/", target: "_blank", rel: "noopener" }, "Open-Meteo"), "에서 가져와요. 내 위치는 저장하지 않아요.");
+  $("credit").append("장소 정보는 카카오맵, 리뷰 순위는 네이버 검색, 날씨는 ", el("a", { href: "https://open-meteo.com/", target: "_blank", rel: "noopener" }, "Open-Meteo"), "에서 가져와요. 내 위치는 저장하지 않아요.");
   if (Store.live) {
     renderAccount(null);
     $("count-rule").hidden = false;

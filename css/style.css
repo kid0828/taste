@@ -134,13 +134,8 @@ textarea { display: block; width: 100%; border: 2px solid var(--line); border-ra
 /* 지도 */
 .map { margin: 0 0 22px; }
 #map { position: relative; height: 320px; border: 2px solid var(--line); border-radius: 14px; overflow: hidden; background: #fff; }
-#map.sketch { height: auto; aspect-ratio: 1; max-height: 380px; max-width: 380px; margin-inline: auto; border-radius: 50%; }
-.sketch svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.sketch circle { fill: none; stroke: var(--melamine); stroke-width: .6; stroke-dasharray: 2 1.4; }
-.sketch text { font-size: 3.6px; fill: var(--soft); text-anchor: middle; }
 .map figcaption { color: var(--soft); font-size: .92rem; margin-top: 6px; }
 .pin { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 3px solid var(--green); background: var(--yellow); color: var(--ink); font: 400 1.15rem/1 var(--display); }
-.sketch .pin { position: absolute; transform: translate(-50%, -50%); }
 .pin.been { background: var(--green); color: #fff; border-color: #fff; box-shadow: 0 0 0 2px var(--green); }
 .pin.me { background: var(--red); color: #fff; border-color: #fff; box-shadow: 0 0 0 2px var(--red); font-size: .95rem; width: 30px; height: 30px; }
 

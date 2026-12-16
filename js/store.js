@@ -5,22 +5,20 @@
 //   taste/app/places/{id}/reviews/{작성자}/viewers/{uid}   한 사람이 같은 후기를 여러 번 열어도 조회수 1회
 //   taste/app/users/{uid}/visited/{카카오 장소 ID}         가본 곳 표시 (본인만 볼 수 있음)
 (() => {
-  const cfg = window.APP_CONFIG.firebase;
+  const cfg = window.APP_CONFIG?.firebase || {};
   const live = Boolean(cfg.apiKey && cfg.projectId);
   const VERSION = "13.5.1";
   const ROOT = ["taste", "app"];
   const EMPTY = { viewTotal: 0, reviewCount: 0, sumPrice: 0, sumTaste: 0, sumService: 0 };
 
   // ---------- 브라우저 저장 ----------
-  const KEY = "hagutgil-matjip";
-  let memory = { reviews: {}, seen: {}, visited: {} };
+  const KEY = "hagutgil-matjip-2"; // 예시 데이터를 쓰던 때의 기록과 섞이지 않게 새 이름
+  let memory = { reviews: {}, visited: {} };
   try { memory = { ...memory, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { /* 저장소를 못 쓰면 메모리만 사용 */ }
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(memory)); } catch { /* 무시 */ } };
-  const samples = new Map(window.Places.live ? [] : window.APP_DATA.DEMO.flat().map((p) => [p.id, p.reviews]));
   const localReviews = (placeId) => {
     const mine = memory.reviews[placeId];
-    return [...(mine ? [{ ...mine, id: "me", views: 0, mine: true }] : []),
-      ...(samples.get(placeId) || []).map((r) => ({ ...r, views: r.views + (memory.seen[`${placeId}/${r.id}`] ? 1 : 0) }))];
+    return mine ? [{ ...mine, id: "me", views: 0, mine: true }] : [];
   };
   const local = {
     async login() { return false; },
@@ -32,11 +30,7 @@
     },
     async reviews(placeId) { return localReviews(placeId); },
     async save(placeId, review) { memory.reviews[placeId] = review; persist(); },
-    async view(placeId, reviewId) {
-      const k = `${placeId}/${reviewId}`;
-      if (reviewId === "me" || memory.seen[k]) return false;
-      memory.seen[k] = 1; persist(); return true;
-    },
+    async view() { return false; },
     async visited() { return new Set(Object.keys(memory.visited)); },
     async setVisited(placeId, on) {
       if (on) memory.visited[placeId] = 1; else delete memory.visited[placeId];

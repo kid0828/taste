@@ -24,8 +24,7 @@
         <button type="button" id="locate" class="main">현재 위치로 찾기</button>
         <form id="spot-form">
           <label class="sr" for="spot">동네나 역 이름</label>
-          <input id="spot" list="spots" placeholder="동네나 역 이름" autocomplete="off" required>
-          <datalist id="spots"></datalist>
+          <input id="spot" placeholder="동네나 역 이름" autocomplete="off" required>
           <button type="submit">찾기</button>
         </form>
       </div>
@@ -67,7 +66,7 @@
   </main>
 
   <footer class="wrap">
-    <p>점수는 이 앱에 올라온 후기의 조회수로 매겨요. 검색 범위에서 조회수가 가장 많은 곳이 100점이에요.</p>
+    <p>점수는 네이버 블로그 글 수로 매겨요. 3곳 중 글이 가장 많은 곳이 100점이에요. 별점은 이 앱 사용자가 남긴 점수의 평균이에요.</p>
     <p id="count-rule" hidden>구글 로그인한 사람이 처음 연 후기만 조회수 1회로 세요.</p>
     <p id="credit"></p>
   </footer>
